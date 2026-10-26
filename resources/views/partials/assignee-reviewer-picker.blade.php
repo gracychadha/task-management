@@ -1,31 +1,117 @@
 @php
-    $pickerDepartments = $departments->map(fn ($d) => [
-        'id' => $d->id,
-        'name' => $d->name,
-        'users' => $d->users->map(fn ($u) => [
-            'id' => $u->id,
-            'name' => $u->name,
-            'initials' => $u->initials(),
-        ])->values()->all(),
-    ])->values()->all();
+$departmentsInput = $departments ?? [];
+$reviewersInput = $reviewers ?? [];
 
-    $pickerReviewers = $reviewers->map(fn ($r) => [
-        'id' => $r->id,
-        'name' => $r->name,
-        'initials' => $r->initials(),
-        'department_id' => $r->department_id,
-    ])->values()->all();
+$pickerDepartments = collect($departmentsInput)->map(function ($d) {
+    if (is_object($d)) {
+        $users = $d->users ?? collect();
+        if (is_object($users)) {
+            $usersArr = $users->map(function ($u) {
+                if (is_object($u)) {
+                    $initials = method_exists($u, 'initials') ? $u->initials() : strtoupper(mb_substr($u->name ?? 'U', 0, 2));
+                    return [
+                        'id' => $u->id,
+                        'name' => $u->name,
+                        'initials' => $initials,
+                    ];
+                }
+                if (is_array($u)) {
+                    $name = $u['name'] ?? 'U';
+                    $initials = $u['initials'] ?? strtoupper(mb_substr($name, 0, 2));
+                    return [
+                        'id' => $u['id'] ?? null,
+                        'name' => $name,
+                        'initials' => $initials,
+                    ];
+                }
+                return null;
+            })->filter()->values()->all();
+        } elseif (is_array($users)) {
+            $usersArr = collect($users)->map(function ($u) {
+                if (is_object($u)) {
+                    $initials = method_exists($u, 'initials') ? $u->initials() : strtoupper(mb_substr($u->name ?? 'U', 0, 2));
+                    return ['id' => $u->id, 'name' => $u->name, 'initials' => $initials];
+                }
+                if (is_array($u)) {
+                    $name = $u['name'] ?? 'U';
+                    return ['id' => $u['id'] ?? null, 'name' => $name, 'initials' => $u['initials'] ?? strtoupper(mb_substr($name, 0, 2))];
+                }
+                return null;
+            })->filter()->values()->all();
+        } else {
+            $usersArr = [];
+        }
+        return ['id' => $d->id, 'name' => $d->name, 'users' => $usersArr];
+    }
+    if (is_array($d)) {
+        $users = $d['users'] ?? [];
+        $usersArr = collect($users)->map(function ($u) {
+            if (is_object($u)) {
+                $initials = method_exists($u, 'initials') ? $u->initials() : strtoupper(mb_substr($u->name ?? 'U', 0, 2));
+                return ['id' => $u->id, 'name' => $u->name, 'initials' => $initials];
+            }
+            if (is_array($u)) {
+                $name = $u['name'] ?? 'U';
+                return ['id' => $u['id'] ?? null, 'name' => $name, 'initials' => $u['initials'] ?? strtoupper(mb_substr($name, 0, 2))];
+            }
+            return null;
+        })->filter()->values()->all();
+        return ['id' => $d['id'] ?? null, 'name' => $d['name'] ?? '', 'users' => $usersArr];
+    }
+    return null;
+})->filter(fn ($d) => $d && $d['id'])->values()->all();
 
-    $managerDefaultDept = auth()->user()->isManager() ? auth()->user()->department_id : null;
+$pickerReviewers = collect($reviewersInput)->map(function ($r) {
+    if (is_object($r)) {
+        $name = $r->name ?? 'U';
+        $initials = method_exists($r, 'initials') ? $r->initials() : strtoupper(mb_substr($name, 0, 2));
+        return ['id' => $r->id, 'name' => $name, 'initials' => $initials, 'department_id' => $r->department_id ?? null];
+    }
+    if (is_array($r)) {
+        $name = $r['name'] ?? 'U';
+        return ['id' => $r['id'] ?? null, 'name' => $name, 'initials' => $r['initials'] ?? strtoupper(mb_substr($name, 0, 2)), 'department_id' => $r['department_id'] ?? null];
+    }
+    return null;
+})->filter(fn ($r) => $r && $r['id'])->values()->all();
 
-    $pickerConfig = [
-        'departments' => $pickerDepartments,
-        'reviewers' => $pickerReviewers,
-        'selectedAssignees' => collect(old('assigned_to', []))->map(fn ($id) => (int) $id)->values()->all(),
-        'selectedReviewer' => old('reviewer_id') ? (int) old('reviewer_id') : null,
-        'departmentId' => old('department_id', $managerDefaultDept),
-        'reviewerDepartmentId' => null,
-    ];
+$managerDefaultDept = auth()->user()->isManager() ? auth()->user()->department_id : null;
+
+$initialAssignees = [];
+if (isset($task) && $task && method_exists($task, 'assignees')) {
+    try {
+        $initialAssignees = $task->assignees->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    } catch (\Throwable $e) {
+        $initialAssignees = [];
+    }
+}
+if (! empty($selectedAssignees) && is_array($selectedAssignees)) {
+    $initialAssignees = collect($selectedAssignees)->map(fn ($id) => (int) $id)->values()->all();
+}
+
+$initialReviewer = null;
+if (isset($task) && $task && isset($task->reviewer_id) && $task->reviewer_id) {
+    $initialReviewer = (int) $task->reviewer_id;
+}
+if (isset($selectedReviewer) && $selectedReviewer) {
+    $initialReviewer = (int) $selectedReviewer;
+}
+
+$initialDepartmentId = null;
+if (isset($task) && $task && isset($task->department_id) && $task->department_id) {
+    $initialDepartmentId = $task->department_id;
+}
+if (isset($departmentId) && $departmentId) {
+    $initialDepartmentId = $departmentId;
+}
+
+$pickerConfig = [
+    'departments' => $pickerDepartments,
+    'reviewers' => $pickerReviewers,
+    'selectedAssignees' => collect(old('assigned_to', $initialAssignees))->map(fn ($id) => (int) $id)->filter()->values()->all(),
+    'selectedReviewer' => old('reviewer_id') !== null && old('reviewer_id') !== '' ? (int) old('reviewer_id') : $initialReviewer,
+    'departmentId' => old('department_id', $initialDepartmentId ?? $managerDefaultDept),
+    'reviewerDepartmentId' => null,
+];
 @endphp
 
 <div x-data='(() => {

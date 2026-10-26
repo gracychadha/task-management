@@ -52,40 +52,11 @@
                         </div>
 
                         <div>
-                            <x-input-label for="assigned_to" value="Assignees" />
-                            <div class="flex items-center justify-between mt-1">
-                                <p class="text-xs text-gray-500">Hold Ctrl/Cmd to select multiple assignees.</p>
-                                <button type="button" id="select_all_members" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Assign to all department members</button>
-                            </div>
-                            <select id="assigned_to" name="assigned_to[]" multiple class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm mt-1 block w-full" size="6">
-                                @foreach($members as $member)
-                                    <option value="{{ $member->id }}" {{ in_array($member->id, old('assigned_to', $task->assignees->pluck('id')->toArray())) ? 'selected' : '' }}>{{ $member->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <script>
-                            document.addEventListener('DOMContentLoaded', function () {
-                                const btn = document.getElementById('select_all_members');
-                                const sel = document.getElementById('assigned_to');
-                                if (btn && sel) {
-                                    btn.addEventListener('click', function () {
-                                        if (confirm('Assign this task to all department members?')) {
-                                            Array.from(sel.options).forEach(o => o.selected = true);
-                                        }
-                                    });
-                                }
-                            });
-                        </script>
-
-                        <div>
-                            <x-input-label for="reviewer_id" value="Reviewer (optional)" />
-                            <select id="reviewer_id" name="reviewer_id" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm mt-1 block w-full">
-                                <option value="">— None —</option>
-                                @foreach($members as $member)
-                                    <option value="{{ $member->id }}" {{ old('reviewer_id', $task->reviewer_id) == $member->id ? 'selected' : '' }}>{{ $member->name }}</option>
-                                @endforeach
-                            </select>
+                            @php
+                                $managerDept = auth()->user()->department;
+                                $deptForPicker = $managerDept ? collect([$managerDept->setRelation('users', collect($members))]) : collect();
+                            @endphp
+                            @include('partials.assignee-reviewer-picker', ['task' => $task, 'departments' => $deptForPicker, 'reviewers' => $members, 'showAssignAll' => true])
                         </div>
 
                         <div class="grid grid-cols-2 gap-4">

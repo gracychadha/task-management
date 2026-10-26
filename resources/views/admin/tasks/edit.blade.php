@@ -53,84 +53,9 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <x-input-label for="department_id" value="Department (optional)" />
-                                <select id="department_id" name="department_id" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm mt-1 block w-full">
-                                    <option value="">— None —</option>
-                                    @foreach($departments as $department)
-                                        <option value="{{ $department->id }}" {{ old('department_id', $task->department_id) == $department->id ? 'selected' : '' }}>{{ $department->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div>
-                                <x-input-label for="reviewer_id" value="Reviewer (optional)" />
-                                <select id="reviewer_id" name="reviewer_id" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm mt-1 block w-full">
-                                    <option value="">— Unassigned —</option>
-                                    @foreach($reviewers as $reviewer)
-                                        <option value="{{ $reviewer->id }}" {{ old('reviewer_id', $task->reviewer_id) == $reviewer->id ? 'selected' : '' }}>{{ $reviewer->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-
                         <div>
-                            <x-input-label for="assign_department" value="Assign to entire department (optional)" />
-                            <select id="assign_department" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm mt-1 block w-full">
-                                <option value="">— Select a department —</option>
-                                @foreach($departments as $department)
-                                    <option value="{{ $department->id }}">{{ $department->name }} ({{ $department->users->count() }} members)</option>
-                                @endforeach
-                            </select>
-                            <p class="text-xs text-gray-500 mt-1">Selecting a department replaces the current assignees with all its members. You can still adjust individual assignees below.</p>
+                            @include('partials.assignee-reviewer-picker', ['task' => $task, 'departments' => $departments, 'reviewers' => $reviewers])
                         </div>
-
-                        <div>
-                            <x-input-label for="assigned_to" value="Assignees" />
-                            <select id="assigned_to" name="assigned_to[]" multiple class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm mt-1 block w-full" size="6">
-                                @php
-                                    $selectedAssignees = old('assigned_to', $task->assignees->pluck('id')->all());
-                                @endphp
-                                @foreach($departments as $department)
-                                    <optgroup label="{{ $department->name }}">
-                                        @foreach($department->users as $user)
-                                            <option value="{{ $user->id }}" data-department="{{ $department->id }}" {{ in_array($user->id, $selectedAssignees) ? 'selected' : '' }}>{{ $user->name }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                @endforeach
-                            </select>
-                            <p class="text-xs text-gray-500 mt-1">Hold Ctrl/Cmd to select multiple assignees.</p>
-                        </div>
-
-                        <script>
-                            document.addEventListener('DOMContentLoaded', function () {
-                                const deptSelect = document.getElementById('assign_department');
-                                const assigneeSelect = document.getElementById('assigned_to');
-
-                                if (deptSelect && assigneeSelect) {
-                                    deptSelect.addEventListener('change', function () {
-                                        if (!this.value) return;
-                                        const deptId = this.value;
-                                        const options = Array.from(assigneeSelect.options);
-                                        const anySelected = options.some(o => o.selected);
-                                        const targetSelected = options.filter(o => o.dataset.department === deptId).some(o => o.selected);
-
-                                        if (anySelected && targetSelected && !confirm('Replace current assignees with all members of this department?')) {
-                                            return;
-                                        }
-
-                                        options.forEach(o => {
-                                            if (o.dataset.department === deptId) {
-                                                o.selected = true;
-                                            } else {
-                                                o.selected = false;
-                                            }
-                                        });
-                                        this.selectedIndex = 0;
-                                    });
-                                }
-                            });
-                        </script>
 
                         <div class="grid grid-cols-2 gap-4">
                             <div>
